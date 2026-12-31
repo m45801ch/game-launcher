@@ -30,7 +30,7 @@ class SgdbSearchTests(unittest.TestCase):
             name_zh="光明與黑暗續戰篇II 古代的封印",
         )
 
-        with patch("webbrowser.open") as mock_open:
+        with patch("game_launcher.open_external_url") as mock_open:
             AddGameWindow.open_sgdb(window)
 
         self.assertEqual(window.sgdb_search_var.get(), "Shining Force II")
@@ -41,7 +41,7 @@ class SgdbSearchTests(unittest.TestCase):
     def test_whitespace_only_input_uses_english_name_and_fills_input(self):
         window = FakeWindow(sgdb="   ", name_en="Hades", name_zh="黑帝斯")
 
-        with patch("webbrowser.open") as mock_open:
+        with patch("game_launcher.open_external_url") as mock_open:
             AddGameWindow.open_sgdb(window)
 
         self.assertEqual(window.sgdb_search_var.get(), "Hades")
@@ -54,7 +54,7 @@ class SgdbSearchTests(unittest.TestCase):
             sgdb="Dragon Quest VII", name_en="Different Name", name_zh="其他名稱"
         )
 
-        with patch("webbrowser.open") as mock_open:
+        with patch("game_launcher.open_external_url") as mock_open:
             AddGameWindow.open_sgdb(window)
 
         self.assertEqual(window.sgdb_search_var.get(), "Dragon Quest VII")
@@ -65,7 +65,7 @@ class SgdbSearchTests(unittest.TestCase):
     def test_falls_back_to_chinese_name_when_english_name_empty(self):
         window = FakeWindow(sgdb="", name_en="", name_zh="黑帝斯")
 
-        with patch("webbrowser.open") as mock_open:
+        with patch("game_launcher.open_external_url") as mock_open:
             AddGameWindow.open_sgdb(window)
 
         mock_open.assert_called_once_with(
@@ -75,7 +75,7 @@ class SgdbSearchTests(unittest.TestCase):
     def test_warns_when_all_names_are_empty(self):
         window = FakeWindow(sgdb="", name_en="", name_zh="")
 
-        with patch("webbrowser.open") as mock_open, patch(
+        with patch("game_launcher.open_external_url") as mock_open, patch(
             "game_launcher.messagebox.showwarning"
         ) as mock_warning:
             AddGameWindow.open_sgdb(window)

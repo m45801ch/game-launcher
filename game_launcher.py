@@ -67,8 +67,8 @@ def get_browser_candidates():
         os.environ.get("LOCALAPPDATA"),
     ]
     relative_paths = [
-        ("Microsoft", "Edge", "Application", "msedge.exe"),
         ("Google", "Chrome", "Application", "chrome.exe"),
+        ("Microsoft", "Edge", "Application", "msedge.exe"),
         ("BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
         ("Mozilla Firefox", "firefox.exe"),
     ]
@@ -88,6 +88,15 @@ def open_external_url(url):
     if not url:
         return False
 
+    # 優先直接啟動已安裝的瀏覽器，避免系統預設關聯回傳成功卻沒有實際開啟視窗
+    for browser in get_browser_candidates():
+        if os.path.isfile(browser):
+            try:
+                subprocess.Popen([browser, url], close_fds=True)
+                return True
+            except Exception:
+                pass
+
     try:
         if webbrowser.open(url):
             return True
@@ -100,13 +109,6 @@ def open_external_url(url):
     except Exception:
         pass
 
-    for browser in get_browser_candidates():
-        if os.path.isfile(browser):
-            try:
-                subprocess.Popen([browser, url], close_fds=True)
-                return True
-            except Exception:
-                pass
     return False
 
 class GameLauncherApp:
