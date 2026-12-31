@@ -18,7 +18,7 @@ import requests
 import re
 import unicodedata
 import urllib.parse
-from version import APP_DISPLAY_VERSION
+from version import APP_DISPLAY_VERSION, PACKAGE_NAME
 from bs4 import BeautifulSoup
 from PIL import Image, ImageTk
 from io import BytesIO
@@ -81,6 +81,10 @@ def get_browser_candidates():
             if path not in candidates:
                 candidates.append(path)
     return candidates
+
+def is_restricted_launch():
+    """判斷是否由 DeepSeek Harness 等受限沙箱環境啟動。"""
+    return bool(os.environ.get("DSH_SESSION_ID") or os.environ.get("DSH_SHELL"))
 
 def _log_browser_attempt(message):
     """記錄外部網址開啟結果，方便排查瀏覽器無法開啟的問題。"""
@@ -488,11 +492,27 @@ class GameLauncherApp:
             self.root.after(500, try_restore_sash)
 
         # 啟用拖曳 EXE 新增遊戲
+        _log_browser_attempt(
+            f"startup: exe={sys.executable} restricted={is_restricted_launch()} "
+            f"temp={os.environ.get('TEMP', '')}"
+        )
+        if is_restricted_launch():
+            self.root.after(800, self.show_restricted_launch_warning)
+
         if HAS_DND:
             self.canvas.drop_target_register(DND_FILES)
             self.canvas.dnd_bind('<<Drop>>', self.on_exe_drop)
             self.scrollable_frame.drop_target_register(DND_FILES)
             self.scrollable_frame.dnd_bind('<<Drop>>', self.on_exe_drop)
+
+    def show_restricted_launch_warning(self):
+        exe_path = os.path.join(_APP_DIR, f"{PACKAGE_NAME}.exe")
+        messagebox.showwarning(
+            "啟動方式提醒",
+            "目前是從受限環境（例如 DeepSeek Harness）啟動，Windows 會阻擋外部瀏覽器。\n\n"
+            "請關閉本程式，按 Win + R，貼上以下路徑後按 Enter 重新啟動：\n\n"
+            f'"{exe_path}"',
+        )
 
     def on_canvas_configure(self, event):
         self.canvas.itemconfig(self.canvas_window, width=event.width)
