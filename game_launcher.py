@@ -14,10 +14,12 @@ import json
 import os
 import subprocess
 import threading
+import time
 import requests
 import re
 import unicodedata
 import urllib.parse
+from ctypes import wintypes
 from version import APP_DISPLAY_VERSION, PACKAGE_NAME
 from bs4 import BeautifulSoup
 from PIL import Image, ImageTk
@@ -114,6 +116,107 @@ def _browser_launch_command(browser, url):
         return [browser, "-new-window", url]
     return [browser, url]
 
+def _get_process_exe_name(pid):
+    try:
+        kernel32 = ctypes.windll.kernel32
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.QueryFullProcessImageNameW.argtypes = [
+            wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)
+        ]
+        kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return ""
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = wintypes.DWORD(len(buf))
+            if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+                return os.path.basename(buf.value).lower()
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:
+        pass
+    return ""
+
+def _bring_browser_to_foreground():
+    """把已開啟的瀏覽器視窗帶到最前面，避免被啟動器視窗遮住。"""
+    try:
+        user32 = ctypes.windll.user32
+        browser_names = {
+            "chrome.exe", "msedge.exe", "brave.exe", "firefox.exe",
+            "opera.exe", "vivaldi.exe",
+        }
+        EnumWindowsProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        user32.EnumWindows.argtypes = [EnumWindowsProc, wintypes.LPARAM]
+        user32.EnumWindows.restype = wintypes.BOOL
+        user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        user32.IsWindowVisible.restype = wintypes.BOOL
+        user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+        user32.GetWindowTextLengthW.restype = ctypes.c_int
+        user32.GetWindowThreadProcessId.argtypes = [
+            wintypes.HWND, ctypes.POINTER(wintypes.DWORD)
+        ]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        user32.BringWindowToTop.argtypes = [wintypes.HWND]
+        user32.BringWindowToTop.restype = wintypes.BOOL
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        user32.SetForegroundWindow.restype = wintypes.BOOL
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+        user32.AttachThreadInput.restype = wintypes.BOOL
+        user32.SetFocus.argtypes = [wintypes.HWND]
+        user32.SetFocus.restype = wintypes.HWND
+        kernel32 = ctypes.windll.kernel32
+        kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+
+        candidates = []
+        def enum_proc(hwnd, lparam):
+            try:
+                if not user32.IsWindowVisible(hwnd):
+                    return True
+                if user32.GetWindowTextLengthW(hwnd) <= 0:
+                    return True
+                pid = wintypes.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if _get_process_exe_name(pid.value) in browser_names:
+                    candidates.append(hwnd)
+            except Exception:
+                pass
+            return True
+
+        user32.EnumWindows(EnumWindowsProc(enum_proc), 0)
+        if not candidates:
+            return False
+
+        current = user32.GetForegroundWindow()
+        for hwnd in candidates:
+            if hwnd == current:
+                return True
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+            if user32.GetForegroundWindow() != hwnd:
+                fg_thread = user32.GetWindowThreadProcessId(current, None)
+                target_thread = user32.GetWindowThreadProcessId(hwnd, None)
+                current_thread = kernel32.GetCurrentThreadId()
+                user32.AttachThreadInput(current_thread, fg_thread, True)
+                user32.AttachThreadInput(current_thread, target_thread, True)
+                user32.ShowWindow(hwnd, 9)
+                user32.BringWindowToTop(hwnd)
+                user32.SetForegroundWindow(hwnd)
+                user32.SetFocus(hwnd)
+                user32.AttachThreadInput(current_thread, target_thread, False)
+                user32.AttachThreadInput(current_thread, fg_thread, False)
+            if user32.GetForegroundWindow() == hwnd:
+                return True
+        return False
+    except Exception:
+        return False
+
 def open_external_url(url):
     """以系統預設瀏覽器開啟網址；失敗時改用已安裝的瀏覽器執行檔。"""
     url = (url or "").strip()
@@ -130,6 +233,9 @@ def open_external_url(url):
     try:
         if webbrowser.open(url):
             _log_browser_attempt("webbrowser.open ok")
+            time.sleep(0.7)
+            focused = _bring_browser_to_foreground()
+            _log_browser_attempt(f"bring browser to foreground: {focused}")
             return True
         _log_browser_attempt("webbrowser.open returned False")
     except Exception as e:

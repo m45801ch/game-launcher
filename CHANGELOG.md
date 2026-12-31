@@ -1,3 +1,9 @@
+## 1.10 - 2026-12-31
+
+### 修正
+- `webbrowser.open()` 成功開啟 Chrome 分頁後，主動將 Chrome／Edge／Brave／Firefox 的可見視窗還原並帶到最前景，修正新分頁被最大化的啟動器視窗遮住的問題。
+- 新增前景視窗偵測與 `bring browser to foreground` 日誌紀錄。
+
 ## 1.09 - 2026-12-31
 
 ### 修正

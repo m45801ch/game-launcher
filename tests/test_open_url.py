@@ -17,11 +17,16 @@ class OpenExternalUrlTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True), patch(
             "game_launcher.webbrowser.open", return_value=True
         ) as mock_open, patch(
+            "game_launcher.time.sleep"
+        ), patch(
+            "game_launcher._bring_browser_to_foreground", return_value=True
+        ) as mock_focus, patch(
             "game_launcher.subprocess.Popen"
         ) as mock_popen, patch("game_launcher.os.startfile", create=True) as mock_startfile:
             self.assertTrue(open_external_url(url))
 
         mock_open.assert_called_once_with(url)
+        mock_focus.assert_called_once()
         mock_popen.assert_not_called()
         mock_startfile.assert_not_called()
 
