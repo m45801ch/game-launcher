@@ -59,6 +59,56 @@ def has_cjk(text):
         for ch in (text or "")
     )
 
+def get_browser_candidates():
+    """回傳常見瀏覽器執行檔路徑，作為系統預設開啟失敗時的備援。"""
+    bases = [
+        os.environ.get("PROGRAMFILES(X86)"),
+        os.environ.get("PROGRAMFILES"),
+        os.environ.get("LOCALAPPDATA"),
+    ]
+    relative_paths = [
+        ("Microsoft", "Edge", "Application", "msedge.exe"),
+        ("Google", "Chrome", "Application", "chrome.exe"),
+        ("BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+        ("Mozilla Firefox", "firefox.exe"),
+    ]
+    candidates = []
+    for base in bases:
+        if not base:
+            continue
+        for parts in relative_paths:
+            path = os.path.join(base, *parts)
+            if path not in candidates:
+                candidates.append(path)
+    return candidates
+
+def open_external_url(url):
+    """以系統預設瀏覽器開啟網址；失敗時改用已安裝的瀏覽器執行檔。"""
+    url = (url or "").strip()
+    if not url:
+        return False
+
+    try:
+        if webbrowser.open(url):
+            return True
+    except Exception:
+        pass
+
+    try:
+        os.startfile(url)
+        return True
+    except Exception:
+        pass
+
+    for browser in get_browser_candidates():
+        if os.path.isfile(browser):
+            try:
+                subprocess.Popen([browser, url], close_fds=True)
+                return True
+            except Exception:
+                pass
+    return False
+
 class GameLauncherApp:
     def __init__(self, root):
         self.root = root
@@ -1083,7 +1133,7 @@ class GameLauncherApp:
 
         steam_url = game.get("steam_url", "")
         if steam_url:
-            self.steam_btn.config(state=tk.NORMAL, command=lambda: webbrowser.open(steam_url))
+            self.steam_btn.config(state=tk.NORMAL, command=lambda u=steam_url: open_external_url(u))
         else:
             self.steam_btn.config(state=tk.DISABLED)
 
@@ -1100,7 +1150,7 @@ class GameLauncherApp:
         # 設定 Steam 按鈕
         steam_url = game.get("steam_url", "")
         if steam_url:
-            self.steam_btn.config(state=tk.NORMAL, command=lambda: webbrowser.open(steam_url))
+            self.steam_btn.config(state=tk.NORMAL, command=lambda u=steam_url: open_external_url(u))
             self.update_info_btn.config(state=tk.NORMAL)
         else:
             self.steam_btn.config(state=tk.DISABLED)
@@ -1177,8 +1227,8 @@ class GameLauncherApp:
         self.video_thumb_label.config(image='', text="⏳ 載入影片縮圖中...")
         self.video_thumb_label.pack(fill=tk.X, ipady=5)
         self.video_open_btn.pack(fill=tk.X, ipady=6)
-        self.video_open_btn.config(command=lambda u=video_url: webbrowser.open(u))
-        self.video_thumb_label.bind("<Button-1>", lambda e, u=video_url: webbrowser.open(u))
+        self.video_open_btn.config(command=lambda u=video_url: open_external_url(u))
+        self.video_thumb_label.bind("<Button-1>", lambda e, u=video_url: open_external_url(u))
 
         # 決定縮圖 URL
         thumb_url = None
@@ -1652,8 +1702,7 @@ class GameLauncherApp:
             if not img_url or img_url.endswith('header.jpg'):
                 # 如果還是抓不到，或者抓到的是可能 404 的舊版 CDN 網址，自動開啟 steamgriddb
                 safe_query = urllib.parse.quote(query_name)
-                import webbrowser
-                webbrowser.open(f"https://www.steamgriddb.com/search/grids?term={safe_query}")
+                open_external_url(f"https://www.steamgriddb.com/search/grids?term={safe_query}")
             
             name_zh = query_name
             name_tag = soup_store.find('div', class_='apphub_AppName')
@@ -2087,8 +2136,7 @@ class AddGameWindow:
         if query:
             import urllib.parse
             safe_query = urllib.parse.quote(query)
-            import webbrowser
-            webbrowser.open(f"https://www.steamgriddb.com/search/grids?term={safe_query}")
+            open_external_url(f"https://www.steamgriddb.com/search/grids?term={safe_query}")
         else:
             messagebox.showwarning("提示", "請先輸入遊戲名稱再進行搜尋")
 
@@ -2232,8 +2280,7 @@ class AddGameWindow:
             if not img_url or img_url.endswith('header.jpg'):
                 import urllib.parse
                 safe_query = urllib.parse.quote(name if name else "遊戲")
-                import webbrowser
-                webbrowser.open(f"https://www.steamgriddb.com/search/grids?term={safe_query}")
+                open_external_url(f"https://www.steamgriddb.com/search/grids?term={safe_query}")
 
             self.top.after(0, lambda: self.fill_fetched_data(name, desc))
             if video_url: self.top.after(0, lambda: self.video_url_var.set(video_url))

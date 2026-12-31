@@ -164,6 +164,23 @@ class SteamLookupTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertIn("/app/555/", result["steam_url"])
 
+    def test_rejects_infestation_result_for_cheat_engine(self):
+        steam = FakeSteam(
+            search_pages={
+                ("Cheat Engine", "english"): search_page(
+                    search_row(555570, "Infestation: The New Z")
+                ),
+            },
+            stores={
+                "555570": store_page(
+                    "Infestation: The New Z",
+                    "https://cdn.example.com/infestation.jpg?t=1",
+                ),
+            },
+        )
+
+        self.assertIsNone(lookup("Cheat Engine", steam))
+
 
 if __name__ == "__main__":
     unittest.main()

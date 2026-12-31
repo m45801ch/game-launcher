@@ -1,3 +1,10 @@
+## 1.03 - 2026-12-31
+
+### 修正
+- 主畫面的「Steam 商店」、影片連結與 SteamGridDB 搜尋改用具備備援的瀏覽器開啟流程；系統預設開啟失敗時，會改以已安裝的 Chrome、Edge 等瀏覽器開啟。
+- 強化 Steam 精確比對回歸測試，確認 `Cheat Engine` 不會被誤配為 `Infestation: The New Z`。
+- 清理本機遊戲資料中被舊版誤抓的 Steam 連結、封面與簡介（`Cheat Engine`、`Shining Force II`）。
+
 ## 1.02 - 2026-12-31
 
 ### 修正
