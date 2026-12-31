@@ -5,6 +5,11 @@ from game_launcher import open_external_url
 
 
 class OpenExternalUrlTests(unittest.TestCase):
+    def setUp(self):
+        log_patch = patch("game_launcher._log_browser_attempt")
+        self.addCleanup(log_patch.stop)
+        log_patch.start()
+
     def test_prefers_installed_browser_over_default_association(self):
         chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
         url = "https://store.steampowered.com/app/555570/"
@@ -18,9 +23,20 @@ class OpenExternalUrlTests(unittest.TestCase):
         ) as mock_startfile:
             self.assertTrue(open_external_url(url))
 
-        mock_popen.assert_called_once_with([chrome, url], close_fds=True)
+        mock_popen.assert_called_once_with([chrome, "--new-window", url], close_fds=True)
         mock_open.assert_not_called()
         mock_startfile.assert_not_called()
+
+    def test_uses_firefox_new_window_flag(self):
+        firefox = r"C:\Program Files\Mozilla Firefox\firefox.exe"
+        url = "https://example.com"
+
+        with patch("game_launcher.get_browser_candidates", return_value=[firefox]), patch(
+            "game_launcher.os.path.isfile", return_value=True
+        ), patch("game_launcher.subprocess.Popen") as mock_popen:
+            self.assertTrue(open_external_url(url))
+
+        mock_popen.assert_called_once_with([firefox, "-new-window", url], close_fds=True)
 
     def test_falls_back_to_default_browser_when_no_installed_browser_found(self):
         url = "https://example.com"

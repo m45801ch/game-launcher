@@ -82,33 +82,76 @@ def get_browser_candidates():
                 candidates.append(path)
     return candidates
 
+def _log_browser_attempt(message):
+    """記錄外部網址開啟結果，方便排查瀏覽器無法開啟的問題。"""
+    try:
+        log_path = os.path.join(_APP_DIR, "browser_open.log")
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {message}\n")
+    except Exception:
+        pass
+
+def _browser_launch_command(browser, url):
+    name = os.path.basename(browser).lower()
+    if name in ("chrome.exe", "msedge.exe", "brave.exe"):
+        return [browser, "--new-window", url]
+    if name == "firefox.exe":
+        return [browser, "-new-window", url]
+    return [browser, url]
+
 def open_external_url(url):
     """以系統預設瀏覽器開啟網址；失敗時改用已安裝的瀏覽器執行檔。"""
     url = (url or "").strip()
     if not url:
         return False
 
+    _log_browser_attempt(f"open requested: {url}")
+
     # 優先直接啟動已安裝的瀏覽器，避免系統預設關聯回傳成功卻沒有實際開啟視窗
     for browser in get_browser_candidates():
         if os.path.isfile(browser):
             try:
-                subprocess.Popen([browser, url], close_fds=True)
+                cmd = _browser_launch_command(browser, url)
+                proc = subprocess.Popen(cmd, close_fds=True)
+                _log_browser_attempt(f"Popen ok: {cmd} pid={proc.pid}")
                 return True
-            except Exception:
-                pass
+            except Exception as e:
+                _log_browser_attempt(f"Popen failed: {browser}: {type(e).__name__}: {e}")
 
     try:
         if webbrowser.open(url):
+            _log_browser_attempt("webbrowser.open ok")
             return True
-    except Exception:
-        pass
+        _log_browser_attempt("webbrowser.open returned False")
+    except Exception as e:
+        _log_browser_attempt(f"webbrowser.open failed: {type(e).__name__}: {e}")
 
     try:
         os.startfile(url)
+        _log_browser_attempt("os.startfile ok")
         return True
-    except Exception:
-        pass
+    except Exception as e:
+        _log_browser_attempt(f"os.startfile failed: {type(e).__name__}: {e}")
 
+    try:
+        subprocess.Popen(
+            ["cmd", "/c", "start", "", url],
+            close_fds=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        _log_browser_attempt("cmd start ok")
+        return True
+    except Exception as e:
+        _log_browser_attempt(f"cmd start failed: {type(e).__name__}: {e}")
+
+    try:
+        subprocess.Popen(["explorer.exe", url], close_fds=True)
+        _log_browser_attempt("explorer.exe ok")
+        return True
+    except Exception as e:
+        _log_browser_attempt(f"explorer.exe failed: {type(e).__name__}: {e}")
+
+    _log_browser_attempt("all browser launch attempts failed")
     return False
 
 class GameLauncherApp:

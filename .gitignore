@@ -28,3 +28,6 @@ s.html
 
 # AI 工作流程目錄
 .agent/
+
+# 瀏覽器開啟診斷紀錄
+browser_open.log

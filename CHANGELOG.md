@@ -1,3 +1,9 @@
+## 1.05 - 2026-12-31
+
+### 修正
+- 開啟外部連結時改用 `--new-window`（Firefox 為 `-new-window`）強制建立新視窗，避免 Chrome／Edge 把網址開在背景或未顯示的既有視窗。
+- 新增 `cmd start` 與 `explorer.exe` 備援，並將每次開啟嘗試寫入執行檔同目錄的 `browser_open.log` 以便追查。
+
 ## 1.04 - 2026-12-31
 
 ### 修正
