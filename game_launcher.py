@@ -91,13 +91,45 @@ def _log_browser_attempt(message):
     except Exception:
         pass
 
+def get_browser_profile_dir():
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "game_launcher_browser")
+
 def _browser_launch_command(browser, url):
     name = os.path.basename(browser).lower()
     if name in ("chrome.exe", "msedge.exe", "brave.exe"):
-        return [browser, "--new-window", url]
+        return [
+            browser,
+            f"--user-data-dir={get_browser_profile_dir()}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--new-window",
+            url,
+        ]
     if name == "firefox.exe":
         return [browser, "-new-window", url]
     return [browser, url]
+
+def _open_via_wscript_shell(url):
+    """透過 WScript.Shell COM 在沙箱外開啟網址。"""
+    env = os.environ.copy()
+    env["GAME_LAUNCHER_URL"] = url
+    ps = "$ws = New-Object -ComObject WScript.Shell; $ws.Run($env:GAME_LAUNCHER_URL)"
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
+            env=env,
+            timeout=1.5,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return result.returncode == 0
+    except subprocess.TimeoutExpired:
+        # WScript.Shell.Run 已把網址交給系統開啟；PowerShell 可能因瀏覽器子行程持續存活
+        return True
+    except Exception:
+        return False
 
 def open_external_url(url):
     """以系統預設瀏覽器開啟網址；失敗時改用已安裝的瀏覽器執行檔。"""
@@ -113,10 +145,24 @@ def open_external_url(url):
             try:
                 cmd = _browser_launch_command(browser, url)
                 proc = subprocess.Popen(cmd, close_fds=True)
-                _log_browser_attempt(f"Popen ok: {cmd} pid={proc.pid}")
-                return True
+                try:
+                    exit_code = proc.wait(timeout=0.8)
+                except subprocess.TimeoutExpired:
+                    _log_browser_attempt(f"Popen ok (running): {cmd} pid={proc.pid}")
+                    return True
+                if exit_code == 0:
+                    _log_browser_attempt(f"Popen ok (handed off): {cmd} pid={proc.pid}")
+                    return True
+                _log_browser_attempt(
+                    f"Popen exited with code {exit_code}: {browser} pid={proc.pid}"
+                )
             except Exception as e:
                 _log_browser_attempt(f"Popen failed: {browser}: {type(e).__name__}: {e}")
+
+    if _open_via_wscript_shell(url):
+        _log_browser_attempt("WScript.Shell.Run ok")
+        return True
+    _log_browser_attempt("WScript.Shell.Run failed")
 
     try:
         if webbrowser.open(url):

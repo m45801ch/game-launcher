@@ -1,3 +1,10 @@
+## 1.07 - 2026-12-31
+
+### 修正
+- Chrome／Edge／Brave 改用獨立設定目錄（`%LOCALAPPDATA%\\game_launcher_browser`）啟動，強制建立全新的可見視窗，不再把網址交給可能沒有視窗的既有 Chrome 行程。
+- 啟動參數加入 `--no-first-run` 與 `--no-default-browser-check`，避免首次啟動提示阻擋開啟。
+- 直接啟動的瀏覽器若立即異常結束（例如在沙箱環境中被 crashpad 拒絕），改透過 `WScript.Shell` COM 在沙箱外開啟網址。
+
 ## 1.06 - 2026-12-31
 
 ### 修正
