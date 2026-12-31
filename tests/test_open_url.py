@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from game_launcher import open_external_url
+from game_launcher import get_browser_candidates, open_external_url
 
 
 class OpenExternalUrlTests(unittest.TestCase):
@@ -37,6 +37,21 @@ class OpenExternalUrlTests(unittest.TestCase):
             self.assertTrue(open_external_url(url))
 
         mock_popen.assert_called_once_with([firefox, "-new-window", url], close_fds=True)
+
+    def test_chrome_candidate_precedes_edge_across_program_files_dirs(self):
+        env = {
+            "PROGRAMFILES(X86)": r"C:\Program Files (x86)",
+            "PROGRAMFILES": r"C:\Program Files",
+            "LOCALAPPDATA": r"C:\Users\GIGI\AppData\Local",
+        }
+        with patch.dict("game_launcher.os.environ", env, clear=True):
+            candidates = get_browser_candidates()
+
+        chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+        edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+        self.assertIn(chrome, candidates)
+        self.assertIn(edge, candidates)
+        self.assertLess(candidates.index(chrome), candidates.index(edge))
 
     def test_falls_back_to_default_browser_when_no_installed_browser_found(self):
         url = "https://example.com"

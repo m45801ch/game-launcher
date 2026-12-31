@@ -1,3 +1,9 @@
+## 1.06 - 2026-12-31
+
+### 修正
+- 修正瀏覽器候選順序：先嘗試所有安裝目錄中的 Chrome，再嘗試 Edge／Brave／Firefox，避免 `Program Files (x86)` 的 Edge 搶先於 `Program Files` 的 Chrome 被啟動。
+- 依 `browser_open.log` 實測，先前實際啟動的是沒有顯示視窗的 Edge；現在會優先啟動 Chrome 並以 `--new-window` 開新視窗。
+
 ## 1.05 - 2026-12-31
 
 ### 修正

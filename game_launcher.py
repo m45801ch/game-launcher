@@ -73,10 +73,10 @@ def get_browser_candidates():
         ("Mozilla Firefox", "firefox.exe"),
     ]
     candidates = []
-    for base in bases:
-        if not base:
-            continue
-        for parts in relative_paths:
+    for parts in relative_paths:
+        for base in bases:
+            if not base:
+                continue
             path = os.path.join(base, *parts)
             if path not in candidates:
                 candidates.append(path)
