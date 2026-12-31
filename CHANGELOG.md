@@ -1,3 +1,9 @@
+## 1.02 - 2026-12-31
+
+### 修正
+- 改用 PyInstaller onedir 模式打包，修正啟動時出現「Could not create temporary directory!」導致無法開啟程式的問題。
+- Release 壓縮檔改為包含 `game_launcher_v1.02.exe` 與必要 `_internal/` 元件，完整解壓後即可執行。
+
 ## 1.01 - 2026-12-31
 
 ### 新功能

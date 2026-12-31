@@ -10,11 +10,11 @@ from version import (
 
 
 class VersionTests(unittest.TestCase):
-    def test_current_version_is_1_01(self):
-        self.assertEqual(APP_VERSION, "1.01")
-        self.assertEqual(APP_DISPLAY_VERSION, "v1.01")
-        self.assertEqual(APP_VERSION_TUPLE, (1, 0, 1, 0))
-        self.assertEqual(PACKAGE_NAME, "game_launcher_v1.01")
+    def test_current_version_is_1_02(self):
+        self.assertEqual(APP_VERSION, "1.02")
+        self.assertEqual(APP_DISPLAY_VERSION, "v1.02")
+        self.assertEqual(APP_VERSION_TUPLE, (1, 0, 2, 0))
+        self.assertEqual(PACKAGE_NAME, "game_launcher_v1.02")
 
     def test_pyinstaller_spec_uses_versioned_package_name(self):
         spec_text = (Path(__file__).resolve().parents[1] / "game_launcher.spec").read_text(
@@ -26,11 +26,13 @@ class VersionTests(unittest.TestCase):
         self.assertIn("filevers=APP_VERSION_TUPLE", spec_text)
         self.assertIn("prodvers=APP_VERSION_TUPLE", spec_text)
         self.assertIn("version=VS_VERSION_INFO", spec_text)
+        self.assertIn("exclude_binaries=True", spec_text)
+        self.assertIn("COLLECT(", spec_text)
 
     def test_launcher_uses_shared_display_version(self):
         import game_launcher
 
-        self.assertEqual(game_launcher.APP_DISPLAY_VERSION, "v1.01")
+        self.assertEqual(game_launcher.APP_DISPLAY_VERSION, "v1.02")
 
 
 if __name__ == "__main__":
