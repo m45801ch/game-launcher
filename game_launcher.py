@@ -16,6 +16,9 @@ import subprocess
 import threading
 import requests
 import re
+import unicodedata
+import urllib.parse
+from version import APP_DISPLAY_VERSION
 from bs4 import BeautifulSoup
 from PIL import Image, ImageTk
 from io import BytesIO
@@ -39,13 +42,27 @@ DATA_FILE = os.path.join(_APP_DIR, "games.json")
 CACHE_DIR = os.path.join(_APP_DIR, "img_cache") # 新增：圖片快取資料夾
 CONFIG_FILE = os.path.join(_APP_DIR, "config.json") # 新增：設定檔
 
-# 版本號
-APP_VERSION = "v1.0"
+def normalize_game_title(title):
+    """正規化遊戲名稱，供 Steam 搜尋結果精確比對使用。"""
+    text = re.sub(r"[™®©]", " ", title or "")
+    text = unicodedata.normalize("NFKC", text).casefold()
+    text = re.sub(r"[\W_]+", " ", text, flags=re.UNICODE)
+    return " ".join(text.split())
+
+def has_cjk(text):
+    return any(
+        "\u3040" <= ch <= "\u30ff"
+        or "\u3400" <= ch <= "\u4dbf"
+        or "\u4e00" <= ch <= "\u9fff"
+        or "\uac00" <= ch <= "\ud7af"
+        or "\uf900" <= ch <= "\ufaff"
+        for ch in (text or "")
+    )
 
 class GameLauncherApp:
     def __init__(self, root):
         self.root = root
-        self.root.title(f"我的本地遊戲啟動器 {APP_VERSION}")
+        self.root.title(f"我的本地遊戲啟動器 {APP_DISPLAY_VERSION}")
         self.root.geometry("1280x850") 
         self.root.configure(bg="#121212")
         
@@ -176,7 +193,7 @@ class GameLauncherApp:
         self.sort_combo.bind("<<ComboboxSelected>>", lambda e: self.refresh_list())
 
         # 版本號（工具列最右）
-        self.version_label = tk.Label(setting_frame, text=APP_VERSION, bg="#1e1e1e", fg="#555",
+        self.version_label = tk.Label(setting_frame, text=APP_DISPLAY_VERSION, bg="#1e1e1e", fg="#555",
                                       font=("微軟正黑體", 10, "bold"))
         self.version_label.pack(side=tk.RIGHT, padx=(0, 10))
 
@@ -1582,14 +1599,31 @@ class GameLauncherApp:
 
     def fetch_game_info_from_steam(self, query_name):
         try:
-            # 第一步：搜尋（使用繁體中文）
-            search_url = f"https://store.steampowered.com/search/?term={query_name}&l=tchinese&cc=tw"
+            query_name = (query_name or "").strip()
+            if not query_name:
+                return None
+
+            # 第一步：搜尋；英文關鍵字用英文結果標題比對，中文關鍵字用繁中結果標題比對
+            search_lang = "tchinese" if has_cjk(query_name) else "english"
+            search_url = (
+                f"https://store.steampowered.com/search/"
+                f"?term={urllib.parse.quote(query_name)}&l={search_lang}&cc=tw"
+            )
             cookies = {'birthtime': '0', 'lastagecheckage': '1-January-1990', 'Steam_Language': 'tchinese'}
             headers = {'User-Agent': 'Mozilla/5.0'}
             res = requests.get(search_url, headers=headers, cookies=cookies, timeout=5)
             soup = BeautifulSoup(res.text, 'html.parser')
-            row = soup.find('a', class_='search_result_row')
-            
+
+            # Steam 查無完全相符遊戲時仍會回傳模糊結果，只接受標題正規化後完全相符的項目
+            target_title = normalize_game_title(query_name)
+            row = None
+            for candidate in soup.find_all('a', class_='search_result_row'):
+                title_tag = candidate.select_one('.title')
+                candidate_title = title_tag.get_text(' ', strip=True) if title_tag else ''
+                if normalize_game_title(candidate_title) == target_title:
+                    row = candidate
+                    break
+
             if not row: return None
             
             store_url = row.get('href', '')
@@ -1617,7 +1651,6 @@ class GameLauncherApp:
                     
             if not img_url or img_url.endswith('header.jpg'):
                 # 如果還是抓不到，或者抓到的是可能 404 的舊版 CDN 網址，自動開啟 steamgriddb
-                import urllib.parse
                 safe_query = urllib.parse.quote(query_name)
                 import webbrowser
                 webbrowser.open(f"https://www.steamgriddb.com/search/grids?term={safe_query}")
@@ -2046,6 +2079,8 @@ class AddGameWindow:
         query = self.sgdb_search_var.get().strip()
         if not query:
             query = self.name_en_var.get().strip()
+            if query:
+                self.sgdb_search_var.set(query)
         if not query:
             query = self.name_zh_var.get().strip()
             

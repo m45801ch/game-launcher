@@ -2,7 +2,7 @@
 
 一款以 Tkinter 開發的 Windows 本地遊戲啟動器，支援海報牆、遊戲分類（一般 / 隱私 / 收藏 / 虛擬）、拖曳新增、Steam 資訊更新、圖片快取與批次管理等功能。
 
-> **版本：v1.0**
+> **版本：v1.01**
 
 ---
 
@@ -25,17 +25,16 @@
 
 ### Release 下載
 
-v1.0 的 Release 提供一個壓縮檔 `game_launcher_v1.0.zip`，解壓後包含：
+v1.01 的 Release 提供一個壓縮檔 `game_launcher_v1.01.zip`，解壓後包含：
 
 ```
-game_launcher_v1.0/
-├── game_launcher.exe     # 啟動器執行檔
-├── TS_On.bat             # 開 Test Signing（管理員）
-├── TS_Off.bat            # 關 Test Signing（管理員）
-└── README.md             # 說明文件
+├── game_launcher_v1.01.exe  # 啟動器執行檔（檔名含版本號）
+├── TS_On.bat                # 開 Test Signing（管理員）
+├── TS_Off.bat               # 關 Test Signing（管理員）
+└── README.md                # 說明文件
 ```
 
-> **注意**：解壓後請**從 `game_launcher.exe` 所在目錄內啟動**，這樣才能讀到同目錄的 `games.json`、`config.json` 與 `img_cache/`。若從別的目錄啟動，游戲清單會是空的。
+> **注意**：解壓後請**從 `game_launcher_v1.01.exe` 所在目錄內啟動**，這樣才能讀到同目錄的 `games.json`、`config.json` 與 `img_cache/`。若從別的目錄啟動，游戲清單會是空的。
 
 ---
 
@@ -60,9 +59,13 @@ game_launcher_v1.0/
 python -m PyInstaller --noconfirm game_launcher.spec
 ```
 
-打包完成後，執行檔會生成在 `dist/` 資料夾中（`game_launcher.exe`）。
+打包完成後，執行檔會生成在 `dist/` 資料夾中（`game_launcher_v1.01.exe`，檔名會跟隨版號）。
 
-> 執行時請**從 `game_launcher.exe` 所在目錄內啟動**，這樣才能讀到同目錄的 `games.json`、`config.json` 與 `img_cache/`。
+> 執行時請**從 `game_launcher_v1.01.exe` 所在目錄內啟動**，這樣才能讀到同目錄的 `games.json`、`config.json` 與 `img_cache/`。
+
+### 版號規則
+
+版號統一由 `version.py` 管理，目前為 `1.01`。後續每次修改程式，將版號最後一段加 1（版號加 `0.0.1`，顯示為 `1.02`、`1.03`…），程式標題、檔案版本資訊與打包檔名會自動同步更新。
 
 ---
 
@@ -72,6 +75,8 @@ python -m PyInstaller --noconfirm game_launcher.spec
 game_launcher/
 ├── game_launcher.py          # 主程式
 ├── game_launcher.spec        # PyInstaller 打包設定
+├── version.py                # 版本號唯一來源
+├── tests/                    # 單元測試
 ├── TS_On.bat                 # 開 Test Signing（管理員）
 ├── TS_Off.bat                # 關 Test Signing（管理員）
 ├── .gitignore                # 排除敏感档案
