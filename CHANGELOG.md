@@ -1,3 +1,10 @@
+## 1.09 - 2026-12-31
+
+### 修正
+- 還原 v1.0 的瀏覽器開啟方式：優先使用 `webbrowser.open()`（Windows ShellExecute），因為在 PyInstaller onedir 冷凍程式中直接 `Popen` Chrome 會使 Chrome 以 `0x80000003` 結束。
+- 只有在預設瀏覽器開啟失敗時，才依序退回直接啟動已安裝瀏覽器、`os.startfile`、`cmd start` 與 `explorer.exe`。
+- 受限沙箱環境（`DSH_SESSION_ID`）下不再嘗試啟動外部瀏覽器，避免誤報成功。
+
 ## 1.08 - 2026-12-31
 
 ### 修正

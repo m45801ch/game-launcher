@@ -114,27 +114,6 @@ def _browser_launch_command(browser, url):
         return [browser, "-new-window", url]
     return [browser, url]
 
-def _open_via_wscript_shell(url):
-    """透過 WScript.Shell COM 在沙箱外開啟網址。"""
-    env = os.environ.copy()
-    env["GAME_LAUNCHER_URL"] = url
-    ps = "$ws = New-Object -ComObject WScript.Shell; $ws.Run($env:GAME_LAUNCHER_URL)"
-    try:
-        result = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
-            env=env,
-            timeout=1.5,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        return result.returncode == 0
-    except subprocess.TimeoutExpired:
-        # WScript.Shell.Run 已把網址交給系統開啟；PowerShell 可能因瀏覽器子行程持續存活
-        return True
-    except Exception:
-        return False
-
 def open_external_url(url):
     """以系統預設瀏覽器開啟網址；失敗時改用已安裝的瀏覽器執行檔。"""
     url = (url or "").strip()
@@ -143,7 +122,20 @@ def open_external_url(url):
 
     _log_browser_attempt(f"open requested: {url}")
 
-    # 優先直接啟動已安裝的瀏覽器，避免系統預設關聯回傳成功卻沒有實際開啟視窗
+    if is_restricted_launch():
+        _log_browser_attempt("restricted launch detected; external browser blocked")
+        return False
+
+    # 與 v1.0 相同：優先透過 ShellExecute 開啟，這在 PyInstaller 冷凍程式中最穩定
+    try:
+        if webbrowser.open(url):
+            _log_browser_attempt("webbrowser.open ok")
+            return True
+        _log_browser_attempt("webbrowser.open returned False")
+    except Exception as e:
+        _log_browser_attempt(f"webbrowser.open failed: {type(e).__name__}: {e}")
+
+    # 預設瀏覽器失敗時，才直接啟動已安裝的瀏覽器
     for browser in get_browser_candidates():
         if os.path.isfile(browser):
             try:
@@ -162,19 +154,6 @@ def open_external_url(url):
                 )
             except Exception as e:
                 _log_browser_attempt(f"Popen failed: {browser}: {type(e).__name__}: {e}")
-
-    if _open_via_wscript_shell(url):
-        _log_browser_attempt("WScript.Shell.Run ok")
-        return True
-    _log_browser_attempt("WScript.Shell.Run failed")
-
-    try:
-        if webbrowser.open(url):
-            _log_browser_attempt("webbrowser.open ok")
-            return True
-        _log_browser_attempt("webbrowser.open returned False")
-    except Exception as e:
-        _log_browser_attempt(f"webbrowser.open failed: {type(e).__name__}: {e}")
 
     try:
         os.startfile(url)
