@@ -84,9 +84,62 @@ def get_browser_candidates():
                 candidates.append(path)
     return candidates
 
+def get_integrity_level():
+    """取得目前 Windows 處理程序的完整性層級（Low/Medium/High）。"""
+    try:
+        kernel32 = ctypes.windll.kernel32
+        advapi32 = ctypes.windll.advapi32
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        advapi32.OpenProcessToken.argtypes = [
+            wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)
+        ]
+        advapi32.OpenProcessToken.restype = wintypes.BOOL
+        advapi32.GetTokenInformation.argtypes = [
+            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+            wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+        ]
+        advapi32.GetTokenInformation.restype = wintypes.BOOL
+        advapi32.GetSidSubAuthorityCount.argtypes = [ctypes.c_void_p]
+        advapi32.GetSidSubAuthorityCount.restype = ctypes.POINTER(ctypes.c_ubyte)
+        advapi32.GetSidSubAuthority.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+        advapi32.GetSidSubAuthority.restype = ctypes.POINTER(ctypes.c_ulong)
+
+        token = wintypes.HANDLE()
+        if not advapi32.OpenProcessToken(
+            kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)
+        ):
+            return "Unknown"
+        try:
+            size = wintypes.DWORD(0)
+            advapi32.GetTokenInformation(
+                token, 25, None, 0, ctypes.byref(size)
+            )
+            buf = ctypes.create_string_buffer(size.value)
+            if not advapi32.GetTokenInformation(
+                token, 25, buf, size, ctypes.byref(size)
+            ):
+                return "Unknown"
+            sid = ctypes.cast(buf, ctypes.POINTER(ctypes.c_void_p))[0]
+            count = advapi32.GetSidSubAuthorityCount(sid).contents.value
+            rid = advapi32.GetSidSubAuthority(sid, count - 1).contents.value
+            if rid < 0x2000:
+                return "Low"
+            if rid < 0x3000:
+                return "Medium"
+            if rid < 0x4000:
+                return "High"
+            return "System"
+        finally:
+            kernel32.CloseHandle(token)
+    except Exception:
+        return "Unknown"
+
 def is_restricted_launch():
-    """判斷是否由 DeepSeek Harness 等受限沙箱環境啟動。"""
-    return bool(os.environ.get("DSH_SESSION_ID") or os.environ.get("DSH_SHELL"))
+    """判斷是否由受限沙箱環境或低完整性層級啟動。"""
+    if os.environ.get("DSH_SESSION_ID") or os.environ.get("DSH_SHELL"):
+        return True
+    return get_integrity_level() == "Low"
 
 def _log_browser_attempt(message):
     """記錄外部網址開啟結果，方便排查瀏覽器無法開啟的問題。"""
@@ -579,6 +632,7 @@ class GameLauncherApp:
         # 啟用拖曳 EXE 新增遊戲
         _log_browser_attempt(
             f"startup: exe={sys.executable} restricted={is_restricted_launch()} "
+            f"integrity={get_integrity_level()} "
             f"temp={os.environ.get('TEMP', '')}"
         )
         if is_restricted_launch():
@@ -592,10 +646,13 @@ class GameLauncherApp:
 
     def show_restricted_launch_warning(self):
         exe_path = os.path.join(_APP_DIR, f"{PACKAGE_NAME}.exe")
+        integrity = get_integrity_level()
         messagebox.showwarning(
             "啟動方式提醒",
-            "目前是從受限環境（例如 DeepSeek Harness）啟動，Windows 會阻擋外部瀏覽器。\n\n"
-            "請關閉本程式，按 Win + R，貼上以下路徑後按 Enter 重新啟動：\n\n"
+            f"目前程式以受限環境或低完整性（{integrity}）啟動，Windows 會阻擋外部瀏覽器。\n\n"
+            "請關閉本程式，以系統管理員開啟 PowerShell 執行：\n\n"
+            f'icacls "{_APP_DIR}" /setintegritylevel "(OI)(CI)Medium" /T /C\n\n'
+            "完成後再啟動：\n\n"
             f'"{exe_path}"',
         )
 

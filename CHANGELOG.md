@@ -1,3 +1,10 @@
+## 1.11 - 2026-12-31
+
+### 修正
+- 新增 Windows 完整性層級檢查（`get_integrity_level`）；若執行檔或資料夾被標記為 Low Integrity，會提示以 `icacls` 還原為 Medium。
+- 修正 `game_launcher` 資料夾與執行檔的完整性標籤為 Medium，避免子行程 Chrome 無法寫入設定檔而無法開啟視窗。
+- 啟動 log 加入 `integrity=...` 資訊，方便區分沙箱與檔案權限問題。
+
 ## 1.10 - 2026-12-31
 
 ### 修正
