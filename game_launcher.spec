@@ -1,4 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
 import sys
 from PyInstaller.utils.hooks import collect_all
 from PyInstaller.utils.win32.versioninfo import (
@@ -12,6 +13,9 @@ from PyInstaller.utils.win32.versioninfo import (
 )
 sys.path.insert(0, SPECPATH)
 from version import APP_DISPLAY_VERSION, APP_VERSION, APP_VERSION_TUPLE, PACKAGE_NAME
+
+ICON_PATH = os.path.join(SPECPATH, 'assets', 'icon.ico')
+ICON_PNG_PATH = os.path.join(SPECPATH, 'assets', 'icon.png')
 
 VS_VERSION_INFO = VSVersionInfo(
     ffi=FixedFileInfo(
@@ -41,7 +45,10 @@ VS_VERSION_INFO = VSVersionInfo(
     ],
 )
 
-datas = []
+datas = [
+    (ICON_PATH, 'assets'),
+    (ICON_PNG_PATH, 'assets'),
+]
 binaries = []
 hiddenimports = []
 tmp_ret = collect_all('tkinterdnd2')
@@ -79,6 +86,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=ICON_PATH,
     version=VS_VERSION_INFO,
 )
 

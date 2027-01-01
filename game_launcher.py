@@ -44,6 +44,10 @@ DATA_FILE = os.path.join(_APP_DIR, "games.json")
 CACHE_DIR = os.path.join(_APP_DIR, "img_cache") # 新增：圖片快取資料夾
 CONFIG_FILE = os.path.join(_APP_DIR, "config.json") # 新增：設定檔
 
+def resource_path(relative_path):
+    base = getattr(sys, "_MEIPASS", _APP_DIR)
+    return os.path.join(base, relative_path)
+
 def normalize_game_title(title):
     """正規化遊戲名稱，供 Steam 搜尋結果精確比對使用。"""
     text = re.sub(r"[™®©]", " ", title or "")
@@ -348,6 +352,7 @@ class GameLauncherApp:
         self.root.title(f"我的本地遊戲啟動器 {APP_DISPLAY_VERSION}")
         self.root.geometry("1280x850") 
         self.root.configure(bg="#121212")
+        self._set_window_icon()
         
         # 啟動時最大化視窗 (Windows)
         try:
@@ -643,6 +648,21 @@ class GameLauncherApp:
             self.canvas.dnd_bind('<<Drop>>', self.on_exe_drop)
             self.scrollable_frame.drop_target_register(DND_FILES)
             self.scrollable_frame.dnd_bind('<<Drop>>', self.on_exe_drop)
+
+    def _set_window_icon(self):
+        try:
+            ico_path = resource_path(os.path.join("assets", "icon.ico"))
+            if os.path.isfile(ico_path):
+                self.root.iconbitmap(ico_path)
+        except Exception:
+            pass
+        try:
+            png_path = resource_path(os.path.join("assets", "icon.png"))
+            if os.path.isfile(png_path):
+                self._window_icon = tk.PhotoImage(file=png_path)
+                self.root.iconphoto(True, self._window_icon)
+        except Exception:
+            pass
 
     def show_restricted_launch_warning(self):
         exe_path = os.path.join(_APP_DIR, f"{PACKAGE_NAME}.exe")
